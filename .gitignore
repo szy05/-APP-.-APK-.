@@ -5,3 +5,5 @@ local.properties
 build/
 **/build/
 .cxx/
+__pycache__/
+*.py[cod]

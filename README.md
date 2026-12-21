@@ -15,6 +15,31 @@ training core with causal attention, RMSNorm, GELU MLP, cross-entropy loss,
 backward gradients and AdamW updates. It is an experiment and correctness
 baseline, not a guarantee of 100 effective token/s.
 
+## Training data / 训练数据
+
+Training data must be explicitly permitted for machine-learning training.
+Publicly accessible does not by itself mean reusable. Review the dataset
+license and source terms, respect `robots.txt` and request limits, exclude
+personal or sensitive data, and retain source, license, review, and content
+hash metadata.
+
+训练数据必须有明确的机器学习训练许可。“网上公开可访问”不代表允许训练或再发布。
+请审核数据集许可证和来源条款，遵守 `robots.txt` 与访问频率限制，排除个人或敏感
+信息，并保存来源、许可、审核记录和内容哈希。
+
+Before a source is used for training, add a reviewed row to `data/sources.csv`
+and run:
+
+```sh
+python3 tools/validate_data_sources.py
+python3 -m unittest tests.test_validate_data_sources
+```
+
+The validator fails closed when permission, terms review, robots handling,
+privacy review, reviewer, dates, local path, or SHA-256 metadata is missing.
+It validates recorded metadata; it does not determine legal rights or crawl
+websites. Sources with unclear permissions must not be added as approved.
+
 ## Build requirements
 
 - Android SDK 35

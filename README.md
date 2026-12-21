@@ -6,6 +6,8 @@
 - 切换语言会保存到本机，重新打开时继续使用上次选择。
 - App 界面和导出的 CSV 表头会随语言切换。
 - 默认语言为中文。
+- 最新测试 APK：[`artifacts/mobile-training-debug.apk`](artifacts/mobile-training-debug.apk)。
+- 这是调试测试版，不是 Google Play 发布版。
 
 English documentation:
 

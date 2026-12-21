@@ -7,3 +7,5 @@ build/
 .cxx/
 __pycache__/
 *.py[cod]
+training-data/
+.venv/

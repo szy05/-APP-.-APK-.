@@ -25,18 +25,15 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platforms;android-35 build-tools;35.0.0 cmake;3.22.1 ndk;26.3.11579264
+          packages: platforms;android-35 build-tools;35.0.0
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Validate native training core on host
+      - name: Run data and backend validation tests
         run: |
-          c++ -std=c++17 -O3 -ffp-contract=fast -Wall -Wextra -Werror \
-            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
-            app/src/main/cpp/native_benchmark.cpp \
-            -o "$RUNNER_TEMP/native-training-test"
-          "$RUNNER_TEMP/native-training-test"
+          python3 -m unittest discover -s tests -v
+          python3 -m unittest discover -s backend/tests -v
 
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug

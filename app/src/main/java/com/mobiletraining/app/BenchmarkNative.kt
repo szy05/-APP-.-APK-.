@@ -18,9 +18,13 @@ object BenchmarkNative {
         iterations: Int,
     ): TrainingResult
 
+    external fun resetTrainingCancellation()
+
+    external fun requestTrainingCancellation()
+
     data class BenchmarkResult(
         val elapsedSeconds: Double,
-        val processedSyntheticTokens: Long,
+        val processedSyntheticUnits: Long,
         val syntheticUnitsPerSecond: Double,
         val checksum: Long,
     )
@@ -35,5 +39,7 @@ object BenchmarkNative {
         val backwardSeconds: Double,
         val optimizerSeconds: Double,
         val checksum: Long,
+        val completedIterations: Int,
+        val cancelled: Boolean,
     )
 }

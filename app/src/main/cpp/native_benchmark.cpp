@@ -4,12 +4,14 @@
 #include <cstdint>
 #include <cmath>
 #include <cstdio>
+#include <atomic>
 #include <random>
 #include <vector>
 
 namespace {
 
 constexpr float kRmsEpsilon = 1e-5f;
+std::atomic<bool> gCancelRequested{false};
 
 float gelu(float value) {
     constexpr float kSqrtTwoOverPi = 0.7978845608028654f;
@@ -823,7 +825,11 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
     double lossStart = 0.0;
     double lossEnd = 0.0;
     double optimizerSeconds = 0.0;
+    std::int32_t completedIterations = 0;
     for (std::int32_t step = 1; step <= iterations; ++step) {
+        if (gCancelRequested.load(std::memory_order_relaxed)) {
+            break;
+        }
         const double loss =
             calculateLoss(model, tokens, workspace, timings);
         if (step == 1) {
@@ -835,12 +841,13 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
         optimizerSeconds += std::chrono::duration<double>(
             std::chrono::steady_clock::now() - optimizerStart
         ).count();
+        completedIterations = step;
     }
     const auto end = std::chrono::steady_clock::now();
     const double elapsed =
         std::chrono::duration<double>(end - start).count();
     const std::int64_t effectiveTokens =
-        static_cast<std::int64_t>(iterations) *
+        static_cast<std::int64_t>(completedIterations) *
         static_cast<std::int64_t>(sequence_length - 1);
     const double effectiveTokensPerSecond =
         elapsed > 0.0
@@ -862,9 +869,9 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
     jmethodID constructor = env->GetMethodID(
         resultClass,
         "<init>",
-        "(DJDDDDDDJ)V"
+        "(DJDDDDDDJIZ)V"
     );
-    return env->NewObject(
+    jobject result = env->NewObject(
         resultClass,
         constructor,
         elapsed,
@@ -875,8 +882,28 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
         timings.forwardSeconds,
         timings.backwardSeconds,
         optimizerSeconds,
-        static_cast<jlong>(checksum)
+        static_cast<jlong>(checksum),
+        static_cast<jint>(completedIterations),
+        static_cast<jboolean>(completedIterations < iterations)
     );
+    gCancelRequested.store(false, std::memory_order_relaxed);
+    return result;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_mobiletraining_app_BenchmarkNative_resetTrainingCancellation(
+    JNIEnv* /* env */,
+    jobject /* this */
+) {
+    gCancelRequested.store(false, std::memory_order_relaxed);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_mobiletraining_app_BenchmarkNative_requestTrainingCancellation(
+    JNIEnv* /* env */,
+    jobject /* this */
+) {
+    gCancelRequested.store(true, std::memory_order_relaxed);
 }
 
 #ifndef __ANDROID__

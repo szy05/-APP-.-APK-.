@@ -8,7 +8,7 @@ object BenchmarkNative {
     external fun runSmokeBenchmark(
         matrixSize: Int,
         iterations: Int,
-        syntheticTokensPerIteration: Int,
+        syntheticUnitsPerIteration: Int,
     ): BenchmarkResult
 
     external fun runTransformerBenchmark(
@@ -21,7 +21,7 @@ object BenchmarkNative {
     data class BenchmarkResult(
         val elapsedSeconds: Double,
         val processedSyntheticTokens: Long,
-        val syntheticTokensPerSecond: Double,
+        val syntheticUnitsPerSecond: Double,
         val checksum: Long,
     )
 
@@ -31,6 +31,9 @@ object BenchmarkNative {
         val effectiveTokensPerSecond: Double,
         val lossStart: Double,
         val lossEnd: Double,
+        val forwardSeconds: Double,
+        val backwardSeconds: Double,
+        val optimizerSeconds: Double,
         val checksum: Long,
     )
 }

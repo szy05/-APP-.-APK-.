@@ -95,3 +95,20 @@ It reports initial/final loss, elapsed time and effective token/s:
 
 The result counts causal next-token labels and includes forward, backward and
 AdamW update work. It does not include image processing.
+
+The training step reuses preallocated activation, gradient, and attention
+scratch buffers, including per-token softmax scratch; it does not allocate
+those vectors inside the training loop. Native builds use `-O3` with floating
+point contraction enabled so the ARM64 compiler can apply its SIMD
+auto-vectorizer. The benchmark reports forward/loss, backward, and AdamW
+times separately. The independent synthetic microbenchmark reports synthetic
+work units per second, **not token/s**, and must not be compared to training
+throughput.
+
+These are initial CPU-side optimizations, not measured speedup claims. Always
+compare release-like builds on the same device, with the same model, sequence,
+warm-up, thermal state, and run duration.
+
+The JNI training call now runs on a background dispatcher so larger test
+configurations do not block the Compose UI thread. A single native call runs
+the complete training loop; it does not call back into Kotlin per step.

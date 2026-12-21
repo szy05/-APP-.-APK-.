@@ -30,6 +30,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Validate native training core on host
+        run: |
+          c++ -std=c++17 -O3 -ffp-contract=fast -Wall -Wextra -Werror \
+            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" \
+            app/src/main/cpp/native_benchmark.cpp \
+            -o "$RUNNER_TEMP/native-training-test"
+          "$RUNNER_TEMP/native-training-test"
+
       - name: Build debug APK
         run: ./gradlew --no-daemon assembleDebug
 

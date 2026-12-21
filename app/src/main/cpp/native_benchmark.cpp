@@ -162,37 +162,133 @@ struct Transformer {
     }
 };
 
+struct TrainingWorkspace {
+    std::vector<float> embedded;
+    std::vector<float> rms1;
+    std::vector<float> q;
+    std::vector<float> k;
+    std::vector<float> v;
+    std::vector<float> attention;
+    std::vector<float> projected;
+    std::vector<float> residual1;
+    std::vector<float> rms2;
+    std::vector<float> mlpPre;
+    std::vector<float> mlpInput;
+    std::vector<float> residual2;
+    std::vector<float> rms3;
+    std::vector<float> attentionWeights;
+    std::vector<float> gradRms3;
+    std::vector<float> gradResidual2;
+    std::vector<float> gradResidual1;
+    std::vector<float> gradMlpActivated;
+    std::vector<float> gradMlpInput;
+    std::vector<float> gradRms2;
+    std::vector<float> gradResidual1FromRms;
+    std::vector<float> gradAttention;
+    std::vector<float> gradProjected;
+    std::vector<float> gradQ;
+    std::vector<float> gradK;
+    std::vector<float> gradV;
+    std::vector<float> gradRms1;
+    std::vector<float> gradEmbedded;
+    std::vector<float> scores;
+    std::vector<float> logits;
+    std::vector<float> gradSoftmax;
+
+    TrainingWorkspace(const Transformer& model)
+        : embedded(model.sequenceLength * model.hiddenSize),
+          rms1(model.sequenceLength * model.hiddenSize),
+          q(model.sequenceLength * model.hiddenSize),
+          k(model.sequenceLength * model.hiddenSize),
+          v(model.sequenceLength * model.hiddenSize),
+          attention(model.sequenceLength * model.hiddenSize),
+          projected(model.sequenceLength * model.hiddenSize),
+          residual1(model.sequenceLength * model.hiddenSize),
+          rms2(model.sequenceLength * model.hiddenSize),
+          mlpPre(model.sequenceLength * model.mlpSize),
+          mlpInput(model.sequenceLength * model.mlpSize),
+          residual2(model.sequenceLength * model.hiddenSize),
+          rms3(model.sequenceLength * model.hiddenSize),
+          attentionWeights(model.sequenceLength * model.sequenceLength *
+                           model.headCount),
+          gradRms3(model.sequenceLength * model.hiddenSize),
+          gradResidual2(model.sequenceLength * model.hiddenSize),
+          gradResidual1(model.sequenceLength * model.hiddenSize),
+          gradMlpActivated(model.sequenceLength * model.mlpSize),
+          gradMlpInput(model.sequenceLength * model.mlpSize),
+          gradRms2(model.sequenceLength * model.hiddenSize),
+          gradResidual1FromRms(model.sequenceLength * model.hiddenSize),
+          gradAttention(model.sequenceLength * model.hiddenSize),
+          gradProjected(model.sequenceLength * model.hiddenSize),
+          gradQ(model.sequenceLength * model.hiddenSize),
+          gradK(model.sequenceLength * model.hiddenSize),
+          gradV(model.sequenceLength * model.hiddenSize),
+          gradRms1(model.sequenceLength * model.hiddenSize),
+          gradEmbedded(model.sequenceLength * model.hiddenSize),
+          scores(model.sequenceLength),
+          logits(model.vocabSize),
+          gradSoftmax(model.sequenceLength) {}
+};
+
+struct StepTimings {
+    double forwardSeconds = 0.0;
+    double backwardSeconds = 0.0;
+};
+
 double calculateLoss(
     Transformer& model,
     const std::vector<std::int32_t>& tokens,
-    bool applyAdam,
-    std::int32_t step
+    TrainingWorkspace& workspace,
+    StepTimings& timings
 ) {
     const std::int32_t tCount = model.sequenceLength;
     const std::int32_t hSize = model.hiddenSize;
     const std::int32_t mSize = model.mlpSize;
-    const std::size_t hiddenVectorSize =
-        static_cast<std::size_t>(tCount * hSize);
 
-    std::vector<float> embedded(hiddenVectorSize);
-    std::vector<float> rms1(hiddenVectorSize);
-    std::vector<float> q(hiddenVectorSize);
-    std::vector<float> k(hiddenVectorSize);
-    std::vector<float> v(hiddenVectorSize);
-    std::vector<float> attention(hiddenVectorSize);
-    std::vector<float> projected(hiddenVectorSize);
-    std::vector<float> residual1(hiddenVectorSize);
-    std::vector<float> rms2(hiddenVectorSize);
-    std::vector<float> mlpPre(static_cast<std::size_t>(tCount * mSize));
-    std::vector<float> mlpInput(static_cast<std::size_t>(tCount * mSize));
-    std::vector<float> mlpActivated(
-        static_cast<std::size_t>(tCount * mSize)
-    );
-    std::vector<float> residual2(hiddenVectorSize);
-    std::vector<float> rms3(hiddenVectorSize);
-    std::vector<float> attentionWeights(
-        static_cast<std::size_t>(tCount * tCount * model.headCount)
-    );
+    std::vector<float>& embedded = workspace.embedded;
+    std::vector<float>& rms1 = workspace.rms1;
+    std::vector<float>& q = workspace.q;
+    std::vector<float>& k = workspace.k;
+    std::vector<float>& v = workspace.v;
+    std::vector<float>& attention = workspace.attention;
+    std::vector<float>& projected = workspace.projected;
+    std::vector<float>& residual1 = workspace.residual1;
+    std::vector<float>& rms2 = workspace.rms2;
+    std::vector<float>& mlpPre = workspace.mlpPre;
+    std::vector<float>& mlpInput = workspace.mlpInput;
+    std::vector<float>& residual2 = workspace.residual2;
+    std::vector<float>& rms3 = workspace.rms3;
+    std::vector<float>& attentionWeights = workspace.attentionWeights;
+    std::vector<float>& gradRms3 = workspace.gradRms3;
+    std::vector<float>& gradResidual2 = workspace.gradResidual2;
+    std::vector<float>& gradResidual1 = workspace.gradResidual1;
+    std::vector<float>& gradMlpActivated = workspace.gradMlpActivated;
+    std::vector<float>& gradMlpInput = workspace.gradMlpInput;
+    std::vector<float>& gradRms2 = workspace.gradRms2;
+    std::vector<float>& gradResidual1FromRms =
+        workspace.gradResidual1FromRms;
+    std::vector<float>& gradAttention = workspace.gradAttention;
+    std::vector<float>& gradProjected = workspace.gradProjected;
+    std::vector<float>& gradQ = workspace.gradQ;
+    std::vector<float>& gradK = workspace.gradK;
+    std::vector<float>& gradV = workspace.gradV;
+    std::vector<float>& gradRms1 = workspace.gradRms1;
+    std::vector<float>& gradEmbedded = workspace.gradEmbedded;
+    std::vector<float>& scores = workspace.scores;
+    std::vector<float>& logits = workspace.logits;
+    std::vector<float>& gradSoftmax = workspace.gradSoftmax;
+
+    std::fill(attention.begin(), attention.end(), 0.0f);
+    std::fill(gradRms3.begin(), gradRms3.end(), 0.0f);
+    std::fill(gradResidual1.begin(), gradResidual1.end(), 0.0f);
+    std::fill(gradMlpActivated.begin(), gradMlpActivated.end(), 0.0f);
+    std::fill(gradMlpInput.begin(), gradMlpInput.end(), 0.0f);
+    std::fill(gradAttention.begin(), gradAttention.end(), 0.0f);
+    std::fill(gradProjected.begin(), gradProjected.end(), 0.0f);
+    std::fill(gradQ.begin(), gradQ.end(), 0.0f);
+    std::fill(gradK.begin(), gradK.end(), 0.0f);
+    std::fill(gradV.begin(), gradV.end(), 0.0f);
+    std::fill(gradRms1.begin(), gradRms1.end(), 0.0f);
 
     std::fill(model.gradEmbedding.begin(), model.gradEmbedding.end(), 0.0f);
     std::fill(model.gradPosition.begin(), model.gradPosition.end(), 0.0f);
@@ -203,6 +299,7 @@ double calculateLoss(
     std::fill(model.gradW1.begin(), model.gradW1.end(), 0.0f);
     std::fill(model.gradW2.begin(), model.gradW2.end(), 0.0f);
 
+    const auto forwardStart = std::chrono::steady_clock::now();
     for (std::int32_t t = 0; t < tCount; ++t) {
         const std::int32_t token = tokens[t];
         for (std::int32_t h = 0; h < hSize; ++h) {
@@ -238,7 +335,6 @@ double calculateLoss(
         for (std::int32_t head = 0; head < model.headCount; ++head) {
             const std::int32_t offset = head * model.headSize;
             float maxScore = -1e30f;
-            std::vector<float> scores(t + 1);
             for (std::int32_t s = 0; s <= t; ++s) {
                 float score = 0.0f;
                 for (std::int32_t d = 0; d < model.headSize; ++d) {
@@ -311,12 +407,11 @@ double calculateLoss(
     rmsNormalize(residual2, rms3, tCount, hSize);
 
     double totalLoss = 0.0;
-    std::vector<float> gradRms3(hiddenVectorSize);
-    std::fill(gradRms3.begin(), gradRms3.end(), 0.0f);
+    const auto lossStart = std::chrono::steady_clock::now();
 
     for (std::int32_t t = 0; t < tCount - 1; ++t) {
+        const auto tokenForwardStart = std::chrono::steady_clock::now();
         float maxLogit = -1e30f;
-        std::vector<float> logits(model.vocabSize);
         for (std::int32_t v = 0; v < model.vocabSize; ++v) {
             float logit = 0.0f;
             for (std::int32_t h = 0; h < hSize; ++h) {
@@ -336,9 +431,18 @@ double calculateLoss(
             sumExp > 0.0f ? logits[target] / sumExp : 1e-7f;
         totalLoss -= std::log(std::max(probability, 1e-7f));
 
+        for (float& logit : logits) {
+            logit = sumExp > 0.0f ? logit / sumExp : 0.0f;
+        }
+        const auto tokenBackwardStart = std::chrono::steady_clock::now();
+        timings.forwardSeconds += std::chrono::duration<double>(
+            tokenBackwardStart - tokenForwardStart
+        ).count();
+
         for (std::int32_t v = 0; v < model.vocabSize; ++v) {
             const float grad =
-                logits[v] / sumExp - (v == target ? 1.0f : 0.0f);
+                logits[v] -
+                (v == target ? 1.0f : 0.0f);
             for (std::int32_t h = 0; h < hSize; ++h) {
                 model.gradEmbedding[v * hSize + h] +=
                     grad * rms3[t * hSize + h];
@@ -346,9 +450,15 @@ double calculateLoss(
                     grad * model.embedding[v * hSize + h];
             }
         }
+        timings.backwardSeconds += std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - tokenBackwardStart
+        ).count();
     }
+    const auto backwardStart = std::chrono::steady_clock::now();
+    timings.forwardSeconds += std::chrono::duration<double>(
+        lossStart - forwardStart
+    ).count();
 
-    std::vector<float> gradResidual2(hiddenVectorSize);
     rmsBackward(
         residual2,
         rms3,
@@ -357,17 +467,6 @@ double calculateLoss(
         tCount,
         hSize
     );
-
-    std::vector<float> gradResidual1(hiddenVectorSize);
-    std::vector<float> gradMlpActivated(
-        static_cast<std::size_t>(tCount * mSize)
-    );
-    std::vector<float> gradMlpInput(
-        static_cast<std::size_t>(tCount * mSize)
-    );
-    std::fill(gradResidual1.begin(), gradResidual1.end(), 0.0f);
-    std::fill(gradMlpActivated.begin(), gradMlpActivated.end(), 0.0f);
-    std::fill(gradMlpInput.begin(), gradMlpInput.end(), 0.0f);
 
     for (std::int32_t t = 0; t < tCount; ++t) {
         for (std::int32_t m = 0; m < mSize; ++m) {
@@ -392,7 +491,6 @@ double calculateLoss(
         }
     }
 
-    std::vector<float> gradRms2(hiddenVectorSize);
     for (std::int32_t t = 0; t < tCount; ++t) {
         for (std::int32_t h = 0; h < hSize; ++h) {
             float value = gradResidual2[t * hSize + h];
@@ -410,7 +508,6 @@ double calculateLoss(
             gradRms2[t * hSize + h] = value;
         }
     }
-    std::vector<float> gradResidual1FromRms(hiddenVectorSize);
     rmsBackward(
         residual1,
         rms2,
@@ -424,17 +521,6 @@ double calculateLoss(
     }
 
     // Attention and residual gradients.
-    std::vector<float> gradAttention(hiddenVectorSize);
-    std::vector<float> gradProjected(hiddenVectorSize);
-    std::vector<float> gradQ(hiddenVectorSize);
-    std::vector<float> gradK(hiddenVectorSize);
-    std::vector<float> gradV(hiddenVectorSize);
-    std::fill(gradAttention.begin(), gradAttention.end(), 0.0f);
-    std::fill(gradProjected.begin(), gradProjected.end(), 0.0f);
-    std::fill(gradQ.begin(), gradQ.end(), 0.0f);
-    std::fill(gradK.begin(), gradK.end(), 0.0f);
-    std::fill(gradV.begin(), gradV.end(), 0.0f);
-
     for (std::int32_t t = 0; t < tCount; ++t) {
         for (std::int32_t h = 0; h < hSize; ++h) {
             gradProjected[t * hSize + h] =
@@ -455,7 +541,6 @@ double calculateLoss(
     for (std::int32_t t = 0; t < tCount; ++t) {
         for (std::int32_t head = 0; head < model.headCount; ++head) {
             const std::int32_t offset = head * model.headSize;
-            std::vector<float> gradSoftmax(t + 1);
             for (std::int32_t s = 0; s <= t; ++s) {
                 float dot = 0.0f;
                 for (std::int32_t d = 0; d < model.headSize; ++d) {
@@ -494,8 +579,6 @@ double calculateLoss(
         }
     }
 
-    std::vector<float> gradRms1(hiddenVectorSize);
-    std::fill(gradRms1.begin(), gradRms1.end(), 0.0f);
     for (std::int32_t t = 0; t < tCount; ++t) {
         for (std::int32_t h = 0; h < hSize; ++h) {
             gradRms1[t * hSize + h] +=
@@ -515,7 +598,6 @@ double calculateLoss(
         }
     }
 
-    std::vector<float> gradEmbedded(hiddenVectorSize);
     rmsBackward(
         embedded,
         rms1,
@@ -534,6 +616,10 @@ double calculateLoss(
         }
     }
 
+    timings.backwardSeconds +=
+        std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - backwardStart
+        ).count();
     return totalLoss / static_cast<double>(tCount - 1);
 }
 
@@ -648,10 +734,10 @@ Java_com_mobiletraining_app_BenchmarkNative_runSmokeBenchmark(
     jobject /* this */,
     jint matrix_size,
     jint iterations,
-    jint synthetic_tokens_per_iteration
+    jint synthetic_units_per_iteration
 ) {
     if (matrix_size <= 0 || iterations <= 0 ||
-        synthetic_tokens_per_iteration <= 0) {
+        synthetic_units_per_iteration <= 0) {
         return nullptr;
     }
 
@@ -679,11 +765,11 @@ Java_com_mobiletraining_app_BenchmarkNative_runSmokeBenchmark(
     const auto end = std::chrono::steady_clock::now();
     const double elapsed =
         std::chrono::duration<double>(end - start).count();
-    const std::int64_t processed =
+    const std::int64_t processedUnits =
         static_cast<std::int64_t>(iterations) *
-        synthetic_tokens_per_iteration;
+        synthetic_units_per_iteration;
     const double throughput =
-        elapsed > 0.0 ? static_cast<double>(processed) / elapsed : 0.0;
+        elapsed > 0.0 ? static_cast<double>(processedUnits) / elapsed : 0.0;
 
     jclass resultClass = env->FindClass(
         "com/mobiletraining/app/BenchmarkNative$BenchmarkResult"
@@ -697,7 +783,7 @@ Java_com_mobiletraining_app_BenchmarkNative_runSmokeBenchmark(
         resultClass,
         constructor,
         elapsed,
-        static_cast<jlong>(processed),
+        static_cast<jlong>(processedUnits),
         throughput,
         static_cast<jlong>(checksum)
     );
@@ -723,6 +809,8 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
         sequence_length
     );
     resetAdamState();
+    TrainingWorkspace workspace(model);
+    StepTimings timings;
     std::vector<std::int32_t> tokens(
         static_cast<std::size_t>(sequence_length)
     );
@@ -734,14 +822,19 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
     const auto start = std::chrono::steady_clock::now();
     double lossStart = 0.0;
     double lossEnd = 0.0;
+    double optimizerSeconds = 0.0;
     for (std::int32_t step = 1; step <= iterations; ++step) {
         const double loss =
-            calculateLoss(model, tokens, true, step);
+            calculateLoss(model, tokens, workspace, timings);
         if (step == 1) {
             lossStart = loss;
         }
         lossEnd = loss;
+        const auto optimizerStart = std::chrono::steady_clock::now();
         applyAdam(model, step);
+        optimizerSeconds += std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - optimizerStart
+        ).count();
     }
     const auto end = std::chrono::steady_clock::now();
     const double elapsed =
@@ -769,7 +862,7 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
     jmethodID constructor = env->GetMethodID(
         resultClass,
         "<init>",
-        "(DJDDDJ)V"
+        "(DJDDDDDDJ)V"
     );
     return env->NewObject(
         resultClass,
@@ -779,6 +872,9 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
         effectiveTokensPerSecond,
         lossStart,
         lossEnd,
+        timings.forwardSeconds,
+        timings.backwardSeconds,
+        optimizerSeconds,
         static_cast<jlong>(checksum)
     );
 }
@@ -787,23 +883,38 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
 int main() {
     Transformer model(128, 16, 64);
     resetAdamState();
+    TrainingWorkspace workspace(model);
+    StepTimings timings;
     std::vector<std::int32_t> tokens(64);
     for (std::int32_t t = 0; t < 64; ++t) {
         tokens[t] = (t * 17 + (t * t) % 11) % 128;
     }
-    const double startLoss =
-        calculateLoss(model, tokens, false, 1);
-    applyAdam(model, 1);
-    for (std::int32_t step = 2; step <= 20; ++step) {
-        calculateLoss(model, tokens, false, step);
+    constexpr std::int32_t iterations = 200;
+    double optimizerSeconds = 0.0;
+    double startLoss = 0.0;
+    double endLoss = 0.0;
+    for (std::int32_t step = 1; step <= iterations; ++step) {
+        const double loss = calculateLoss(model, tokens, workspace, timings);
+        if (step == 1) {
+            startLoss = loss;
+        }
+        endLoss = loss;
+        const auto optimizerStart = std::chrono::steady_clock::now();
         applyAdam(model, step);
+        optimizerSeconds += std::chrono::duration<double>(
+            std::chrono::steady_clock::now() - optimizerStart
+        ).count();
     }
-    const double endLoss =
-        calculateLoss(model, tokens, false, 21);
+    const double totalSeconds =
+        timings.forwardSeconds + timings.backwardSeconds + optimizerSeconds;
     std::printf(
-        "training-loss %.6f -> %.6f\n",
+        "training-loss %.6f -> %.6f; effective-token/s %.1f; forward %.3f s; backward %.3f s; optimizer %.3f s\n",
         startLoss,
-        endLoss
+        endLoss,
+        (iterations * 63.0) / totalSeconds,
+        timings.forwardSeconds,
+        timings.backwardSeconds,
+        optimizerSeconds
     );
     return endLoss < startLoss ? 0 : 1;
 }

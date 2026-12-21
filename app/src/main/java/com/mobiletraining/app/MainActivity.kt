@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,9 @@ import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class AppLanguage(val code: String) {
     ZH("zh"),
@@ -78,6 +82,7 @@ class MainActivity : ComponentActivity() {
             val hiddenSize = remember { mutableStateOf("16") }
             val sequenceLength = remember { mutableStateOf("64") }
             val iterations = remember { mutableStateOf("200") }
+            val isRunning = remember { mutableStateOf(false) }
 
             MaterialTheme {
                 Column(
@@ -187,23 +192,35 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
-                    Button(onClick = {
-                        status.value =
-                            if (languageState.value == AppLanguage.ZH)
-                                "正在运行原生冒烟基准"
-                            else
-                                "Running native smoke benchmark"
-                        result.value = BenchmarkNative.runSmokeBenchmark(
-                            matrixSize = 128,
-                            iterations = 200,
-                            syntheticTokensPerIteration = 128,
-                        )
-                        status.value =
-                            if (languageState.value == AppLanguage.ZH)
-                                "完成"
-                            else
-                                "Complete"
-                    }) {
+                    Button(
+                        enabled = !isRunning.value,
+                        onClick = {
+                            lifecycleScope.launch {
+                                isRunning.value = true
+                                status.value =
+                                    if (languageState.value == AppLanguage.ZH)
+                                        "正在运行原生冒烟基准"
+                                    else
+                                        "Running native smoke benchmark"
+                                try {
+                                    result.value = withContext(Dispatchers.Default) {
+                                        BenchmarkNative.runSmokeBenchmark(
+                                            matrixSize = 128,
+                                            iterations = 200,
+                                            syntheticUnitsPerIteration = 128,
+                                        )
+                                    }
+                                    status.value =
+                                        if (languageState.value == AppLanguage.ZH)
+                                            "完成"
+                                        else
+                                            "Complete"
+                                } finally {
+                                    isRunning.value = false
+                                }
+                            }
+                        },
+                    ) {
                         Text(
                             if (languageState.value == AppLanguage.ZH)
                                 "运行原生基准"
@@ -211,38 +228,51 @@ class MainActivity : ComponentActivity() {
                                 "Run native benchmark",
                         )
                     }
-                    Button(onClick = {
-                        val parsed = parseTrainingConfig(
-                            vocabSize.value,
-                            hiddenSize.value,
-                            sequenceLength.value,
-                            iterations.value,
-                        )
-                        if (parsed == null) {
-                            status.value =
-                                if (languageState.value == AppLanguage.ZH)
-                                    "训练配置无效"
-                                else
-                                    "Invalid training config"
-                        } else {
-                            status.value =
-                                if (languageState.value == AppLanguage.ZH)
-                                    "正在运行单层 Transformer 训练"
-                                else
-                                    "Running one-layer Transformer training"
-                            trainingResult.value = BenchmarkNative.runTransformerBenchmark(
-                                vocabSize = parsed[0],
-                                hiddenSize = parsed[1],
-                                sequenceLength = parsed[2],
-                                iterations = parsed[3],
+                    Button(
+                        enabled = !isRunning.value,
+                        onClick = {
+                            val parsed = parseTrainingConfig(
+                                vocabSize.value,
+                                hiddenSize.value,
+                                sequenceLength.value,
+                                iterations.value,
                             )
-                            status.value =
-                                if (languageState.value == AppLanguage.ZH)
-                                    "训练完成"
-                                else
-                                    "Training complete"
-                        }
-                    }) {
+                            if (parsed == null) {
+                                status.value =
+                                    if (languageState.value == AppLanguage.ZH)
+                                        "训练配置无效"
+                                    else
+                                        "Invalid training config"
+                            } else {
+                                lifecycleScope.launch {
+                                    isRunning.value = true
+                                    status.value =
+                                        if (languageState.value == AppLanguage.ZH)
+                                            "正在运行单层 Transformer 训练"
+                                        else
+                                            "Running one-layer Transformer training"
+                                    try {
+                                        trainingResult.value =
+                                            withContext(Dispatchers.Default) {
+                                                BenchmarkNative.runTransformerBenchmark(
+                                                    vocabSize = parsed[0],
+                                                    hiddenSize = parsed[1],
+                                                    sequenceLength = parsed[2],
+                                                    iterations = parsed[3],
+                                                )
+                                            }
+                                        status.value =
+                                            if (languageState.value == AppLanguage.ZH)
+                                                "训练完成"
+                                            else
+                                                "Training complete"
+                                    } finally {
+                                        isRunning.value = false
+                                    }
+                                }
+                            }
+                        },
+                    ) {
                         Text(
                             if (languageState.value == AppLanguage.ZH)
                                 "运行真实训练核心"
@@ -272,19 +302,19 @@ class MainActivity : ComponentActivity() {
                     result.value?.let {
                         if (languageState.value == AppLanguage.ZH) {
                             Text(
-                                "耗时：%.3f 秒\n合成吞吐：%.1f token/s\n校验和：%d"
+                                "合成微基准（不可与训练 token/s 比较）\n耗时：%.3f 秒\n合成单位/秒：%.1f\n校验和：%d"
                                     .format(
                                         it.elapsedSeconds,
-                                        it.syntheticTokensPerSecond,
+                                        it.syntheticUnitsPerSecond,
                                         it.checksum,
                                     ),
                             )
                         } else {
                             Text(
-                                "Elapsed: %.3f s\nSynthetic throughput: %.1f token/s\nChecksum: %d"
+                                "Synthetic microbenchmark (not comparable to training token/s)\nElapsed: %.3f s\nSynthetic units/s: %.1f\nChecksum: %d"
                                     .format(
                                         it.elapsedSeconds,
-                                        it.syntheticTokensPerSecond,
+                                        it.syntheticUnitsPerSecond,
                                         it.checksum,
                                     ),
                             )
@@ -293,25 +323,31 @@ class MainActivity : ComponentActivity() {
                     trainingResult.value?.let {
                         if (languageState.value == AppLanguage.ZH) {
                             Text(
-                                "耗时：%.3f 秒\n有效 token 数：%d\n有效 token/s：%.1f\nLoss：%.4f -> %.4f\n校验和：%d"
+                                "训练耗时：%.3f 秒\n有效 token 数：%d\n有效 token/s：%.1f\nLoss：%.4f -> %.4f\n前向：%.3f 秒\n反向：%.3f 秒\nAdamW：%.3f 秒\n校验和：%d"
                                     .format(
                                         it.elapsedSeconds,
                                         it.effectiveTokens,
                                         it.effectiveTokensPerSecond,
                                         it.lossStart,
                                         it.lossEnd,
+                                        it.forwardSeconds,
+                                        it.backwardSeconds,
+                                        it.optimizerSeconds,
                                         it.checksum,
                                     ),
                             )
                         } else {
                             Text(
-                                "Elapsed: %.3f s\nEffective tokens: %d\nEffective token/s: %.1f\nLoss: %.4f -> %.4f\nChecksum: %d"
+                                "Training time: %.3f s\nEffective tokens: %d\nEffective token/s: %.1f\nLoss: %.4f -> %.4f\nForward: %.3f s\nBackward: %.3f s\nAdamW: %.3f s\nChecksum: %d"
                                     .format(
                                         it.elapsedSeconds,
                                         it.effectiveTokens,
                                         it.effectiveTokensPerSecond,
                                         it.lossStart,
                                         it.lossEnd,
+                                        it.forwardSeconds,
+                                        it.backwardSeconds,
+                                        it.optimizerSeconds,
                                         it.checksum,
                                     ),
                             )
@@ -404,6 +440,9 @@ class MainActivity : ComponentActivity() {
                 "有效token每秒",
                 "初始loss",
                 "最终loss",
+                "前向秒",
+                "反向秒",
+                "优化器秒",
                 "校验和",
                 "电量百分比",
                 "充电中",
@@ -425,6 +464,9 @@ class MainActivity : ComponentActivity() {
                 "effective_tokens_per_second",
                 "loss_start",
                 "loss_end",
+                "forward_seconds",
+                "backward_seconds",
+                "optimizer_seconds",
                 "checksum",
                 "battery_percent",
                 "charging",
@@ -450,6 +492,9 @@ class MainActivity : ComponentActivity() {
             "%.3f".format(Locale.US, result.effectiveTokensPerSecond),
             "%.6f".format(Locale.US, result.lossStart),
             "%.6f".format(Locale.US, result.lossEnd),
+            "%.6f".format(Locale.US, result.forwardSeconds),
+            "%.6f".format(Locale.US, result.backwardSeconds),
+            "%.6f".format(Locale.US, result.optimizerSeconds),
             result.checksum.toString(),
             batteryPercent.toString(),
             charging.toString(),

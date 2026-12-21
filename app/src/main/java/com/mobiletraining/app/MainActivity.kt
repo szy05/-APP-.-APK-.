@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.BatteryManager
-import android.os.PowerManager
+import android.content.IntentFilter
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,8 +30,21 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+enum class AppLanguage(val code: String) {
+    ZH("zh"),
+    EN("en");
+
+    companion object {
+        fun fromCode(code: String): AppLanguage =
+            if (code.equals("en", ignoreCase = true)) EN else ZH
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private var pendingCsv: String? = null
+    private val preferences by lazy {
+        getSharedPreferences("mobile_training_preferences", MODE_PRIVATE)
+    }
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -47,8 +61,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val language = AppLanguage.fromCode(
+            preferences.getString("language", "zh") ?: "zh",
+        )
         setContent {
-            val status = remember { mutableStateOf("Ready") }
+            val languageState = remember {
+                mutableStateOf(language)
+            }
+            val languageCode = languageState.value.code
+            val status = remember { mutableStateOf(
+                if (languageCode == "zh") "准备就绪" else "Ready",
+            ) }
             val result = remember { mutableStateOf<BenchmarkNative.BenchmarkResult?>(null) }
             val trainingResult = remember { mutableStateOf<BenchmarkNative.TrainingResult?>(null) }
             val vocabSize = remember { mutableStateOf("128") }
@@ -64,49 +87,122 @@ class MainActivity : ComponentActivity() {
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Text("Mobile Training Benchmark", style = MaterialTheme.typography.headlineSmall)
+                    androidx.compose.foundation.layout.Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        Button(onClick = {
+                            languageState.value = AppLanguage.ZH
+                            preferences.edit().putString("language", "zh").apply()
+                            status.value = "准备就绪"
+                        }) {
+                            Text("中文")
+                        }
+                        androidx.compose.foundation.layout.Spacer(
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                        Button(onClick = {
+                            languageState.value = AppLanguage.EN
+                            preferences.edit().putString("language", "en").apply()
+                            status.value = "Ready"
+                        }) {
+                            Text("English")
+                        }
+                    }
+
                     Text(
-                        "The native training benchmark executes a real C++ training step. Current mobile support is CPU FP32; GPU and checkpointing are not enabled.",
+                        if (languageState.value == AppLanguage.ZH)
+                            "手机训练基准测试"
+                        else
+                            "Mobile Training Benchmark",
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Text(
+                        if (languageState.value == AppLanguage.ZH)
+                            "原生基准可执行真实 C++ 训练步骤。当前仅支持手机 CPU FP32；GPU 和检查点续训尚未启用。"
+                        else
+                            "The native training benchmark executes a real C++ training step. Current mobile support is CPU FP32; GPU and checkpointing are not enabled.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedTextField(
                         value = vocabSize.value,
                         onValueChange = { vocabSize.value = it },
-                        label = { Text("Vocabulary size") },
+                        label = {
+                            Text(
+                                if (languageState.value == AppLanguage.ZH)
+                                    "词表大小"
+                                else
+                                    "Vocabulary size",
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
                     OutlinedTextField(
                         value = hiddenSize.value,
                         onValueChange = { hiddenSize.value = it },
-                        label = { Text("Hidden size") },
+                        label = {
+                            Text(
+                                if (languageState.value == AppLanguage.ZH)
+                                    "隐藏维度"
+                                else
+                                    "Hidden size",
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
                     OutlinedTextField(
                         value = sequenceLength.value,
                         onValueChange = { sequenceLength.value = it },
-                        label = { Text("Sequence length") },
+                        label = {
+                            Text(
+                                if (languageState.value == AppLanguage.ZH)
+                                    "序列长度"
+                                else
+                                    "Sequence length",
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
                     OutlinedTextField(
                         value = iterations.value,
                         onValueChange = { iterations.value = it },
-                        label = { Text("Training iterations") },
+                        label = {
+                            Text(
+                                if (languageState.value == AppLanguage.ZH)
+                                    "训练迭代次数"
+                                else
+                                    "Training iterations",
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
                     Button(onClick = {
-                        status.value = "Running native smoke benchmark"
+                        status.value =
+                            if (languageState.value == AppLanguage.ZH)
+                                "正在运行原生冒烟基准"
+                            else
+                                "Running native smoke benchmark"
                         result.value = BenchmarkNative.runSmokeBenchmark(
                             matrixSize = 128,
                             iterations = 200,
                             syntheticTokensPerIteration = 128,
                         )
-                        status.value = "Complete"
+                        status.value =
+                            if (languageState.value == AppLanguage.ZH)
+                                "完成"
+                            else
+                                "Complete"
                     }) {
-                        Text("Run native benchmark")
+                        Text(
+                            if (languageState.value == AppLanguage.ZH)
+                                "运行原生基准"
+                            else
+                                "Run native benchmark",
+                        )
                     }
                     Button(onClick = {
                         val parsed = parseTrainingConfig(
@@ -116,52 +212,103 @@ class MainActivity : ComponentActivity() {
                             iterations.value,
                         )
                         if (parsed == null) {
-                            status.value = "Invalid training config"
+                            status.value =
+                                if (languageState.value == AppLanguage.ZH)
+                                    "训练配置无效"
+                                else
+                                    "Invalid training config"
                         } else {
-                            status.value = "Running one-layer Transformer training"
+                            status.value =
+                                if (languageState.value == AppLanguage.ZH)
+                                    "正在运行单层 Transformer 训练"
+                                else
+                                    "Running one-layer Transformer training"
                             trainingResult.value = BenchmarkNative.runTransformerBenchmark(
                                 vocabSize = parsed[0],
                                 hiddenSize = parsed[1],
                                 sequenceLength = parsed[2],
                                 iterations = parsed[3],
                             )
-                            status.value = "Training complete"
+                            status.value =
+                                if (languageState.value == AppLanguage.ZH)
+                                    "训练完成"
+                                else
+                                    "Training complete"
                         }
                     }) {
-                        Text("Run real training core")
+                        Text(
+                            if (languageState.value == AppLanguage.ZH)
+                                "运行真实训练核心"
+                            else
+                                "Run real training core",
+                        )
                     }
                     Button(onClick = {
                         requestNotificationPermission()
                         startForegroundService(
                             Intent(this@MainActivity, TrainingService::class.java),
                         )
-                        status.value = "Training service started"
+                        status.value =
+                            if (languageState.value == AppLanguage.ZH)
+                                "训练前台服务已启动"
+                            else
+                                "Training service started"
                     }) {
-                        Text("Start foreground service")
+                        Text(
+                            if (languageState.value == AppLanguage.ZH)
+                                "启动前台服务"
+                            else
+                                "Start foreground service",
+                        )
                     }
                     Text(status.value)
                     result.value?.let {
-                        Text(
-                            "Elapsed: %.3f s\nSynthetic throughput: %.1f token/s\nChecksum: %d"
-                                .format(
-                                    it.elapsedSeconds,
-                                    it.syntheticTokensPerSecond,
-                                    it.checksum,
-                                ),
-                        )
+                        if (languageState.value == AppLanguage.ZH) {
+                            Text(
+                                "耗时：%.3f 秒\n合成吞吐：%.1f token/s\n校验和：%d"
+                                    .format(
+                                        it.elapsedSeconds,
+                                        it.syntheticTokensPerSecond,
+                                        it.checksum,
+                                    ),
+                            )
+                        } else {
+                            Text(
+                                "Elapsed: %.3f s\nSynthetic throughput: %.1f token/s\nChecksum: %d"
+                                    .format(
+                                        it.elapsedSeconds,
+                                        it.syntheticTokensPerSecond,
+                                        it.checksum,
+                                    ),
+                            )
+                        }
                     }
                     trainingResult.value?.let {
-                        Text(
-                            "Elapsed: %.3f s\nEffective tokens: %d\nEffective token/s: %.1f\nLoss: %.4f -> %.4f\nChecksum: %d"
-                                .format(
-                                    it.elapsedSeconds,
-                                    it.effectiveTokens,
-                                    it.effectiveTokensPerSecond,
-                                    it.lossStart,
-                                    it.lossEnd,
-                                    it.checksum,
-                                ),
-                        )
+                        if (languageState.value == AppLanguage.ZH) {
+                            Text(
+                                "耗时：%.3f 秒\n有效 token 数：%d\n有效 token/s：%.1f\nLoss：%.4f -> %.4f\n校验和：%d"
+                                    .format(
+                                        it.elapsedSeconds,
+                                        it.effectiveTokens,
+                                        it.effectiveTokensPerSecond,
+                                        it.lossStart,
+                                        it.lossEnd,
+                                        it.checksum,
+                                    ),
+                            )
+                        } else {
+                            Text(
+                                "Elapsed: %.3f s\nEffective tokens: %d\nEffective token/s: %.1f\nLoss: %.4f -> %.4f\nChecksum: %d"
+                                    .format(
+                                        it.elapsedSeconds,
+                                        it.effectiveTokens,
+                                        it.effectiveTokensPerSecond,
+                                        it.lossStart,
+                                        it.lossEnd,
+                                        it.checksum,
+                                    ),
+                            )
+                        }
                     }
                     Button(
                         enabled = trainingResult.value != null,
@@ -177,6 +324,7 @@ class MainActivity : ComponentActivity() {
                                 sequenceLength = sequenceLength.value,
                                 iterations = iterations.value,
                                 result = nativeResult,
+                                language = languageState.value,
                             )
                             pendingCsv = csv
                             csvExport.launch(
@@ -184,7 +332,12 @@ class MainActivity : ComponentActivity() {
                             )
                         },
                     ) {
-                        Text("Export training result CSV")
+                        Text(
+                            if (languageState.value == AppLanguage.ZH)
+                                "导出训练结果 CSV"
+                            else
+                                "Export training result CSV",
+                        )
                     }
                 }
             }
@@ -226,28 +379,53 @@ class MainActivity : ComponentActivity() {
         sequenceLength: String,
         iterations: String,
         result: BenchmarkNative.TrainingResult,
+        language: AppLanguage,
     ): String {
-        val header = listOf(
-            "timestamp",
-            "device_model",
-            "android_version",
-            "app_version",
-            "backend",
-            "precision",
-            "vocab_size",
-            "hidden_size",
-            "sequence_length",
-            "iterations",
-            "elapsed_seconds",
-            "effective_tokens",
-            "effective_tokens_per_second",
-            "loss_start",
-            "loss_end",
-            "checksum",
-            "battery_percent",
-            "charging",
-            "runtime_max_memory_mb",
-        ).joinToString(",")
+        val header = if (language == AppLanguage.ZH) {
+            listOf(
+                "时间戳",
+                "设备型号",
+                "Android版本",
+                "App版本",
+                "训练后端",
+                "精度",
+                "词表大小",
+                "隐藏维度",
+                "序列长度",
+                "迭代次数",
+                "耗时秒",
+                "有效token数",
+                "有效token每秒",
+                "初始loss",
+                "最终loss",
+                "校验和",
+                "电量百分比",
+                "充电中",
+                "运行时最大内存MB",
+            )
+        } else {
+            listOf(
+                "timestamp",
+                "device_model",
+                "android_version",
+                "app_version",
+                "backend",
+                "precision",
+                "vocab_size",
+                "hidden_size",
+                "sequence_length",
+                "iterations",
+                "elapsed_seconds",
+                "effective_tokens",
+                "effective_tokens_per_second",
+                "loss_start",
+                "loss_end",
+                "checksum",
+                "battery_percent",
+                "charging",
+                "runtime_max_memory_mb",
+            )
+        }.joinToString(",")
 
         val (batteryPercent, charging) = batteryStatus()
         val runtimeMaxMemoryMb =

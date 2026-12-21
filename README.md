@@ -1,5 +1,14 @@
 # Android mobile training benchmark
 
+中文说明：
+
+- App 支持在“中文”和“English”之间切换。
+- 切换语言会保存到本机，重新打开时继续使用上次选择。
+- App 界面和导出的 CSV 表头会随语言切换。
+- 默认语言为中文。
+
+English documentation:
+
 This repository provides an Android benchmark application for investigating
 on-device training feasibility. It now includes a small CPU FP32 Transformer
 training core with causal attention, RMSNorm, GELU MLP, cross-entropy loss,

@@ -87,9 +87,16 @@ class MainActivity : ComponentActivity() {
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    Text(
+                        if (languageState.value == AppLanguage.ZH)
+                            "语言 / Language"
+                        else
+                            "Language / 语言",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                     androidx.compose.foundation.layout.Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.Start,
                     ) {
                         Button(onClick = {
                             languageState.value = AppLanguage.ZH

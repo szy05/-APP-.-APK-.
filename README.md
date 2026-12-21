@@ -1,9 +1,10 @@
 # Android mobile training benchmark
 
-This repository starts an Android benchmark application for investigating
-on-device training feasibility. The first native target is a C++ smoke
-benchmark; it does **not** implement model forward/backward passes or claim a
-100 token/s training result.
+This repository provides an Android benchmark application for investigating
+on-device training feasibility. It now includes a small CPU FP32 Transformer
+training core with causal attention, RMSNorm, GELU MLP, cross-entropy loss,
+backward gradients and AdamW updates. It is an experiment and correctness
+baseline, not a guarantee of 100 effective token/s.
 
 ## Build requirements
 
@@ -23,5 +24,16 @@ benchmark; it does **not** implement model forward/backward passes or claim a
 - Compose benchmark UI
 - JNI/C++ native workload
 - Foreground service and partial wake lock
-- Native benchmark result display
-- No dataset upload or real model training
+- Native infrastructure benchmark and real training-core result display
+- No dataset upload or cloud service
+
+## Native training benchmark
+
+The first real-model benchmark is a random-initialized one-block decoder:
+128-token vocabulary, 16 hidden dimensions, 64-token sequence and 200 updates.
+It reports initial/final loss, elapsed time and effective token/s:
+
+`effective_tokens_per_second = iterations × (sequence_length - 1) / elapsed_seconds`
+
+The result counts causal next-token labels and includes forward, backward and
+AdamW update work. It does not include image processing.

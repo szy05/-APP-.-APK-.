@@ -11,10 +11,26 @@ object BenchmarkNative {
         syntheticTokensPerIteration: Int,
     ): BenchmarkResult
 
+    external fun runTransformerBenchmark(
+        vocabSize: Int,
+        hiddenSize: Int,
+        sequenceLength: Int,
+        iterations: Int,
+    ): TrainingResult
+
     data class BenchmarkResult(
         val elapsedSeconds: Double,
         val processedSyntheticTokens: Long,
         val syntheticTokensPerSecond: Double,
+        val checksum: Long,
+    )
+
+    data class TrainingResult(
+        val elapsedSeconds: Double,
+        val effectiveTokens: Long,
+        val effectiveTokensPerSecond: Double,
+        val lossStart: Double,
+        val lossEnd: Double,
         val checksum: Long,
     )
 }

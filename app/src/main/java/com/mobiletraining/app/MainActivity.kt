@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val status = remember { mutableStateOf("Ready") }
             val result = remember { mutableStateOf<BenchmarkNative.BenchmarkResult?>(null) }
+            val trainingResult = remember { mutableStateOf<BenchmarkNative.TrainingResult?>(null) }
 
             MaterialTheme {
                 Column(
@@ -52,6 +53,18 @@ class MainActivity : ComponentActivity() {
                         Text("Run native benchmark")
                     }
                     Button(onClick = {
+                        status.value = "Running one-layer Transformer training"
+                        trainingResult.value = BenchmarkNative.runTransformerBenchmark(
+                            vocabSize = 128,
+                            hiddenSize = 16,
+                            sequenceLength = 64,
+                            iterations = 200,
+                        )
+                        status.value = "Training complete"
+                    }) {
+                        Text("Run real training core")
+                    }
+                    Button(onClick = {
                         requestNotificationPermission()
                         startForegroundService(
                             Intent(this@MainActivity, TrainingService::class.java),
@@ -67,6 +80,18 @@ class MainActivity : ComponentActivity() {
                                 .format(
                                     it.elapsedSeconds,
                                     it.syntheticTokensPerSecond,
+                                    it.checksum,
+                                ),
+                        )
+                    }
+                    trainingResult.value?.let {
+                        Text(
+                            "Elapsed: %.3f s\nEffective token/s: %.1f\nLoss: %.4f -> %.4f\nChecksum: %d"
+                                .format(
+                                    it.elapsedSeconds,
+                                    it.effectiveTokensPerSecond,
+                                    it.lossStart,
+                                    it.lossEnd,
                                     it.checksum,
                                 ),
                         )

@@ -40,6 +40,18 @@ privacy review, reviewer, dates, local path, or SHA-256 metadata is missing.
 It validates recorded metadata; it does not determine legal rights or crawl
 websites. Sources with unclear permissions must not be added as approved.
 
+To find review candidates in the Hugging Face public dataset catalog:
+
+```sh
+python3 tools/discover_hf_datasets.py "text corpus" --limit 20 --output candidates.json
+```
+
+This sends the search query to the Hugging Face public API and returns catalog
+metadata only. It does not download dataset contents, approve a dataset, or
+write to the approved-source registry. Manually review each dataset card,
+license, upstream data terms, privacy and collection rules before registering
+it. Missing license metadata means the candidate is not cleared for training.
+
 ## Build requirements
 
 - Android SDK 35

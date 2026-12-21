@@ -1,0 +1,36 @@
+name: Real GGUF LoRA end-to-end
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_path:
+        description: Absolute path to a supported Qwen2/Qwen2.5 GGUF on the GPU runner
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  train-and-export:
+    runs-on: [self-hosted, linux, x64, cuda]
+    timeout-minutes: 180
+    env:
+      QWEN_GGUF_E2E_MODEL: ${{ inputs.model_path }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Verify CUDA availability without logging device names
+        run: nvidia-smi --query-gpu=memory.total --format=csv,noheader
+
+      - name: Install pinned GPU training dependencies
+        run: python3 -m pip install -r backend/requirements-gpu.txt
+
+      - name: Run real training and GGUF export tests
+        run: python3 -m unittest discover -s backend/tests -v

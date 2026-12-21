@@ -99,3 +99,8 @@ python -m unittest backend.tests.test_gpu_training -v
 
 The test is skipped when no model path or CUDA GPU is available. It does not
 replace a real GPU run.
+
+The repository also provides a manual **Real GGUF LoRA end-to-end** workflow.
+It requires a trusted self-hosted GitHub Actions runner labelled `linux`,
+`x64`, and `cuda`; enter the model's absolute path on that runner when starting
+the workflow. The model stays on the runner and is not uploaded to GitHub.

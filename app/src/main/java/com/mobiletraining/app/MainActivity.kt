@@ -384,7 +384,6 @@ class MainActivity : ComponentActivity() {
         val header = if (language == AppLanguage.ZH) {
             listOf(
                 "时间戳",
-                "设备型号",
                 "Android版本",
                 "App版本",
                 "训练后端",
@@ -406,7 +405,6 @@ class MainActivity : ComponentActivity() {
         } else {
             listOf(
                 "timestamp",
-                "device_model",
                 "android_version",
                 "app_version",
                 "backend",
@@ -432,7 +430,6 @@ class MainActivity : ComponentActivity() {
             Runtime.getRuntime().maxMemory() / 1024L / 1024L
         val values = listOf(
             timestamp,
-            Build.MODEL,
             Build.VERSION.RELEASE,
             packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown",
             "cpu_cpp_fp32",

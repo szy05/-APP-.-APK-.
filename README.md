@@ -24,7 +24,6 @@ baseline, not a guarantee of 100 effective token/s.
 
 ## Target
 
-- iQOO Neo10 Pro+ (16GB)
 - arm64-v8a
 - Android 12 or newer
 

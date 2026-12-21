@@ -59,6 +59,16 @@ it. Missing license metadata means the candidate is not cleared for training.
 - CMake 3.22.1
 - JDK 17
 
+Build a debug APK locally with:
+
+```sh
+./gradlew assembleDebug
+```
+
+Every push to `main` and manual workflow run also builds an APK in GitHub
+Actions. Download the `mobile-training-debug-apk` artifact from the completed
+workflow run. This debug APK is for testing and is not a Play Store release.
+
 ## Target
 
 - arm64-v8a

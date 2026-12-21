@@ -9,6 +9,8 @@ the phone. No synthetic trainer or success-shaped fallback is provided.
 - Linux x86_64, Python 3.12, an NVIDIA CUDA 12.8 GPU, and sufficient free GPU
   memory and disk for the selected model, optimizer state, checkpoints, and
   two GGUF exports.
+- Packed-GGUF training requires Transformers 5.18.0 or newer; the GPU
+  requirements pin the version used by Unsloth's current GGUF training path.
 - A Qwen2 or Qwen2.5 text model in a GGUF quantization supported by Unsloth's
   packed GGUF loader. Qwen2.5 GGUF files identify their architecture as
   `qwen2`. Other architectures and adapter-only GGUF files are rejected.
@@ -88,7 +90,8 @@ All `/v1` routes require `Authorization: Bearer <MODEL_TRAINING_API_TOKEN>`.
 ## GPU end-to-end check
 
 To run a real training/export/reload test, set `QWEN_GGUF_E2E_MODEL` to a
-local supported Qwen2/Qwen2.5 GGUF on a CUDA host, then run:
+local supported Qwen2/Qwen2.5 GGUF on a CUDA host with the installed training
+environment, then run:
 
 ```sh
 python -m unittest backend.tests.test_gpu_training -v

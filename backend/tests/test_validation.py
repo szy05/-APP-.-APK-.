@@ -3,9 +3,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import numpy
+from gguf import GGUFWriter
+
 from backend.validation import (
     ValidationError,
     inspect_qwen_gguf,
+    require_gguf_training_transformers,
     validate_jsonl_dataset,
     validate_training_config,
 )
@@ -89,7 +93,56 @@ class TrainingConfigTests(unittest.TestCase):
                 validate_training_config(config)
 
 
+class TransformerCompatibilityTests(unittest.TestCase):
+    def test_requires_a_transformers_version_with_packed_gguf_support(self):
+        require_gguf_training_transformers("5.18.0")
+        require_gguf_training_transformers("5.20.1")
+
+        with self.assertRaisesRegex(RuntimeError, "requires Transformers >=5.18.0"):
+            require_gguf_training_transformers("5.17.9")
+        with self.assertRaisesRegex(RuntimeError, "Could not determine Transformers version"):
+            require_gguf_training_transformers("5.18.0rc1")
+
+
 class GgufHeaderValidationTests(unittest.TestCase):
+    def test_accepts_qwen2_model_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "qwen2.gguf"
+            writer = GGUFWriter(str(path), "qwen2")
+            writer.add_type("model")
+            writer.add_tensor("token_embd.weight", numpy.zeros((4, 8), dtype=numpy.float32))
+            writer.write_header_to_file()
+            writer.write_kv_data_to_file()
+            writer.write_tensors_to_file()
+            writer.close()
+
+            metadata = inspect_qwen_gguf(path)
+
+            self.assertEqual(metadata["architecture"], "qwen2")
+            self.assertEqual(metadata["type"], "model")
+            self.assertEqual(metadata["tensor_count"], 1)
+
+    def test_rejects_adapter_and_non_qwen_gguf_metadata(self):
+        for architecture, model_type, expected in (
+            ("qwen2", "adapter", "base model GGUF"),
+            ("llama", "model", "supports Qwen2"),
+        ):
+            with (
+                self.subTest(architecture=architecture, model_type=model_type),
+                tempfile.TemporaryDirectory() as temp,
+            ):
+                path = Path(temp) / "input.gguf"
+                writer = GGUFWriter(str(path), architecture)
+                writer.add_type(model_type)
+                writer.add_tensor("token_embd.weight", numpy.zeros((4, 8), dtype=numpy.float32))
+                writer.write_header_to_file()
+                writer.write_kv_data_to_file()
+                writer.write_tensors_to_file()
+                writer.close()
+
+                with self.assertRaisesRegex(ValidationError, expected):
+                    inspect_qwen_gguf(path)
+
     def test_rejects_non_gguf_before_loading_runtime(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "model.gguf"

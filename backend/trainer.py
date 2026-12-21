@@ -10,6 +10,7 @@ from backend.jobs import TrainingCancelled
 from backend.validation import (
     ValidationError,
     inspect_qwen_gguf,
+    require_gguf_training_transformers,
     read_gguf_metadata,
     validate_jsonl_dataset,
 )
@@ -32,12 +33,19 @@ def train_qwen_gguf_lora(
 
     try:
         import torch
-        from unsloth import FastLanguageModel
+        import transformers
     except ImportError as error:
         raise RuntimeError(
             "The GPU training runtime is not installed. Follow backend/README.md."
         ) from error
 
+    require_gguf_training_transformers(transformers.__version__)
+    try:
+        from unsloth import FastLanguageModel
+    except ImportError as error:
+        raise RuntimeError(
+            "The GPU training runtime is not installed. Follow backend/README.md."
+        ) from error
     if not torch.cuda.is_available():
         raise RuntimeError(
             "A CUDA GPU is required for actual LoRA training; no GPU training was started."

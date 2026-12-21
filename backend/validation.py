@@ -1,12 +1,29 @@
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 MAX_JSONL_LINE_CHARACTERS = 1_000_000
+MIN_TRANSFORMERS_GGUF_VERSION = "5.18.0"
 
 
 class ValidationError(ValueError):
     pass
+
+
+def require_gguf_training_transformers(version: str) -> None:
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:\+[A-Za-z0-9.-]+)?", version)
+    if match is None:
+        raise RuntimeError(
+            f"Could not determine Transformers version '{version}'."
+        )
+    installed = tuple(int(part) for part in match.groups())
+    minimum = tuple(int(part) for part in MIN_TRANSFORMERS_GGUF_VERSION.split("."))
+    if installed < minimum:
+        raise RuntimeError(
+            "Packed GGUF training requires Transformers "
+            f">={MIN_TRANSFORMERS_GGUF_VERSION}; found {version}."
+        )
 
 
 def inspect_qwen_gguf(path: Path) -> dict[str, Any]:

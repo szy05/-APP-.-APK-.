@@ -15,6 +15,7 @@ from backend.trainer import train_qwen_gguf_lora
 from backend.validation import (
     ValidationError,
     inspect_qwen_gguf,
+    require_gguf_training_transformers,
     validate_jsonl_dataset,
     validate_training_config,
 )
@@ -62,6 +63,17 @@ def require_bearer_token(
 def health() -> dict[str, str]:
     try:
         import torch
+        import transformers
+    except ImportError as error:
+        raise HTTPException(
+            status_code=503,
+            detail=f"GPU training runtime is not installed: {error}",
+        ) from error
+    try:
+        require_gguf_training_transformers(transformers.__version__)
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    try:
         from unsloth import FastLanguageModel
     except ImportError as error:
         raise HTTPException(

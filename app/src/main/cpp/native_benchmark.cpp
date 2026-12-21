@@ -567,23 +567,43 @@ void adamUpdate(
     }
 }
 
+std::vector<float> mEmbedding;
+std::vector<float> vEmbedding;
+std::vector<float> mPosition;
+std::vector<float> vPosition;
+std::vector<float> mWq;
+std::vector<float> vWq;
+std::vector<float> mWk;
+std::vector<float> vWk;
+std::vector<float> mWv;
+std::vector<float> vWv;
+std::vector<float> mWo;
+std::vector<float> vWo;
+std::vector<float> mW1;
+std::vector<float> vW1;
+std::vector<float> mW2;
+std::vector<float> vW2;
+
+void resetAdamState() {
+    mEmbedding.clear();
+    vEmbedding.clear();
+    mPosition.clear();
+    vPosition.clear();
+    mWq.clear();
+    vWq.clear();
+    mWk.clear();
+    vWk.clear();
+    mWv.clear();
+    vWv.clear();
+    mWo.clear();
+    vWo.clear();
+    mW1.clear();
+    vW1.clear();
+    mW2.clear();
+    vW2.clear();
+}
+
 void applyAdam(Transformer& model, std::int32_t step) {
-    static std::vector<float> mEmbedding;
-    static std::vector<float> vEmbedding;
-    static std::vector<float> mPosition;
-    static std::vector<float> vPosition;
-    static std::vector<float> mWq;
-    static std::vector<float> vWq;
-    static std::vector<float> mWk;
-    static std::vector<float> vWk;
-    static std::vector<float> mWv;
-    static std::vector<float> vWv;
-    static std::vector<float> mWo;
-    static std::vector<float> vWo;
-    static std::vector<float> mW1;
-    static std::vector<float> vW1;
-    static std::vector<float> mW2;
-    static std::vector<float> vW2;
 
     const auto ensureMoment = [](std::vector<float>& moment,
                                  std::size_t size) {
@@ -702,6 +722,7 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
         hidden_size,
         sequence_length
     );
+    resetAdamState();
     std::vector<std::int32_t> tokens(
         static_cast<std::size_t>(sequence_length)
     );
@@ -765,6 +786,7 @@ Java_com_mobiletraining_app_BenchmarkNative_runTransformerBenchmark(
 #ifndef __ANDROID__
 int main() {
     Transformer model(128, 16, 64);
+    resetAdamState();
     std::vector<std::int32_t> tokens(64);
     for (std::int32_t t = 0; t < 64; ++t) {
         tokens[t] = (t * 17 + (t * t) % 11) % 128;

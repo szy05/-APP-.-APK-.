@@ -25,6 +25,7 @@ baseline, not a guarantee of 100 effective token/s.
 - JNI/C++ native workload
 - Foreground service and partial wake lock
 - Native infrastructure benchmark and real training-core result display
+- Configurable training inputs and CSV export with device/battery metadata
 - No dataset upload or cloud service
 
 ## Native training benchmark

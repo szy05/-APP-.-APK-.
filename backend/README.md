@@ -103,4 +103,10 @@ replace a real GPU run.
 The repository also provides a manual **Real GGUF LoRA end-to-end** workflow.
 It requires a trusted self-hosted GitHub Actions runner labelled `linux`,
 `x64`, and `cuda`; enter the model's absolute path on that runner when starting
-the workflow. The model stays on the runner and is not uploaded to GitHub.
+the workflow (for example, `/models/qwen2.5.gguf`). A GitHub repository URL is
+not a model path; the GGUF must already exist on the runner. Register the
+runner under the repository's **Settings → Actions → Runners**, install a
+working NVIDIA driver so `nvidia-smi` succeeds, and add the `cuda` label. Keep
+the runner limited to trusted workflows and never share its registration token
+or machine credentials. The model stays on the runner and is not uploaded to
+GitHub.
